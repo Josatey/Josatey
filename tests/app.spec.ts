@@ -43,4 +43,25 @@ test.describe("Object Detection app", () => {
       })
       .toBeGreaterThan(0);
   });
+
+  test("detects a sample image on click", async ({ page }) => {
+    await page.goto("/");
+
+    const heading = page.getByRole("heading", {
+      name: "Or try a sample image",
+    });
+    await expect(heading).toBeVisible();
+
+    // Click the first sample thumbnail.
+    await page.locator('img[alt="IMG-20250810-WA0008.jpg"]').click();
+
+    // Detection should run automatically and surface results or an error.
+    await expect
+      .poll(async () => {
+        const results = page.getByRole("heading", { name: "Results" });
+        const alert = page.getByRole("alert");
+        return (await results.count()) + (await alert.count());
+      })
+      .toBeGreaterThan(0);
+  });
 });

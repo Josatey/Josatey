@@ -34,6 +34,14 @@ type ApiResponse = {
   details?: unknown;
 };
 
+const SAMPLES = [
+  "IMG-20250810-WA0008.jpg",
+  "IMG-20261031-WA0000.jpg",
+  "IMG-20261127-WA0019.jpg",
+  "IMG-20261127-WA0022.jpg",
+  "IMG-20261127-WA0025.jpg",
+];
+
 function normalizeDetections(results: unknown): Detection[] {
   const detections: Detection[] = [];
 
@@ -142,14 +150,13 @@ export default function Home() {
     if (inputRef.current) inputRef.current.value = "";
   }, []);
 
-  const detect = useCallback(async () => {
-    if (!file) return;
+  const runDetection = useCallback(async (target: File) => {
     setLoading(true);
     setError(null);
     setRaw(null);
     try {
       const body = new FormData();
-      body.append("file", file, file.name);
+      body.append("file", target, target.name);
       const res = await fetch("/api/detect", { method: "POST", body });
       const data = (await res.json()) as ApiResponse;
       if (!res.ok) {
@@ -161,7 +168,33 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
-  }, [file]);
+  }, []);
+
+  const detect = useCallback(() => {
+    if (file) runDetection(file);
+  }, [file, runDetection]);
+
+  const onSampleClick = useCallback(
+    async (src: string, name: string) => {
+      setError(null);
+      setRaw(null);
+      try {
+        const resp = await fetch(src);
+        if (!resp.ok) throw new Error("Could not load sample image.");
+        const blob = await resp.blob();
+        const sampleFile = new File([blob], name, { type: blob.type || "image/jpeg" });
+        setFile(sampleFile);
+        setPreview((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(sampleFile);
+        });
+        await runDetection(sampleFile);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [runDetection]
+  );
 
   return (
     <>
@@ -337,6 +370,53 @@ export default function Home() {
               </Paper>
             )}
           </Stack>
+        </Box>
+
+        <Box sx={{ mt: 6 }}>
+          <Typography variant="h5" gutterBottom>
+            Or try a sample image
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            Click any image below to run detection on it instantly.
+          </Typography>
+          <Box
+            display="grid"
+            gridTemplateColumns={{
+              xs: "repeat(2, 1fr)",
+              sm: "repeat(3, 1fr)",
+              md: "repeat(5, 1fr)",
+            }}
+            gap={2}
+          >
+            {SAMPLES.map((name) => (
+              <Card
+                key={name}
+                variant="outlined"
+                sx={{
+                  cursor: "pointer",
+                  overflow: "hidden",
+                  transition: "transform .15s, box-shadow .15s",
+                  "&:hover": {
+                    transform: "translateY(-4px)",
+                    boxShadow: 3,
+                  },
+                }}
+                onClick={() =>
+                  onSampleClick(`/samples/${name}`, name)
+                }
+              >
+                <CardMedia
+                  component="img"
+                  image={`/samples/${name}`}
+                  alt={name}
+                  sx={{
+                    height: 140,
+                    objectFit: "cover",
+                  }}
+                />
+              </Card>
+            ))}
+          </Box>
         </Box>
       </Container>
     </>
